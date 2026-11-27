@@ -542,6 +542,7 @@ void SetupCoreEvents()
 	Source2ModHooks.Hook(HookPoint_ClientDisconnect, OnClientDisconnect);
 	Source2ModHooks.Hook(HookPoint_ClientDisconnect, OnClientDisconnectPost, true);
 	Source2ModHooks.Hook(HookPoint_GameFrame, OnGameFrame, true);
+	Source2ModHooks.Hook(HookPoint_ServerHibernationUpdate, OnServerHibernation, true);
 
 	SetupClientCommandHook();
 }
@@ -662,6 +663,15 @@ public Source2ModAction OnGameFrame(GameFrameContext ctx, bool post)
 	// second, so keep it cheap. `simulating` is false while the game is not
 	// ticking (paused, hibernating). A plugin that does not hook it costs
 	// nothing per frame.
+	return Action_Ignore;
+}
+
+// The empty server goes to sleep (sv_hibernate_when_empty) or wakes up: no
+// GameFrame and no timers run while it sleeps, so this is the place to pause or
+// resume what depends on them.
+public Source2ModAction OnServerHibernation(ServerHibernationContext ctx, bool post)
+{
+	Source2ModApi.Log("OnServerHibernation(%s)", ctx.hibernating ? "sleeping" : "awake");
 	return Action_Ignore;
 }
 
