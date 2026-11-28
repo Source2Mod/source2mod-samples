@@ -362,9 +362,20 @@ void SamplePlugin::SetupCommands()
 {
     // A console command, and the same thing again as a chat command -- the
     // source2mod routes "!sample_command" and "/sample_command" to the same handler.
+    // Without a prefix of its own the command also answers to sm_sample_command
+    // and s2m_sample_command on the console, as SourceMod admins type them.
     g_pSource2ModCommands->RegisterConCommand("sample_command", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
     {
         SOURCE2MOD_LOG("Sample command called by %d. Command: %s\n", context.GetPlayerSlot().Get(), args.GetCommandString());
+    });
+
+    // A name the engine already has (status, kick, map, noclip) is registered
+    // with the sm_ prefix: "sm_status" on the console, and "!status" in chat
+    // all the same -- the core takes a chat command without its prefix. The
+    // engine's own status stays as it is.
+    g_pSource2ModCommands->RegisterConCommand("sm_status", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    {
+        SOURCE2MOD_LOG("sm_status called by %d\n", context.GetPlayerSlot().Get());
     });
 
     // Arguments and the caller. Arg(0) is the command itself, ArgS() is

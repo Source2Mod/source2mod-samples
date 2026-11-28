@@ -319,7 +319,15 @@ void SetupCommands()
 {
 	// A console command, and the same thing again as a chat command --
 	// Source2Mod routes "!sp_command" and "/sp_command" to the same handler.
+	// Without a prefix of its own the command also answers to sm_sp_command
+	// and s2m_sp_command on the console, as SourceMod admins type them.
 	Source2ModCommands.RegisterConCommand("sp_command", Cmd_Command);
+
+	// A name the engine already has (status, kick, map, noclip) is registered
+	// with the sm_ prefix: "sm_status" on the console, and "!status" in chat
+	// all the same -- the core takes a chat command without its prefix. The
+	// engine's own status stays as it is.
+	Source2ModCommands.RegisterConCommand("sm_status", Cmd_Command);
 
 	// Arguments and the caller. Arg(0) is the command itself, ArgS() is
 	// everything after it as one string. The caller is a slot: valid for a
