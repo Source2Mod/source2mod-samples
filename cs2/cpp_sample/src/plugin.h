@@ -136,37 +136,37 @@ class SamplePlugin final : public ISource2ModPlugin,
                            public ISource2ModConfigListener
 {
 public:
-	bool Load(ISource2ModAPI *api, char *error, size_t maxlen, bool late) override;
-	bool Unload(char *error, size_t maxlen) override;
+	bool Load(ISource2ModAPI *api, char *pszError, size_t nMaxlen, bool bLate) override;
+	bool Unload(char *pszError, size_t nMaxlen) override;
 
 public: // 1. lifecycle -- ISource2ModListener
 	void OnAllSource2ModPluginsLoaded() override;
-	void OnLevelInit(const char *pMapName, const char *pMapEntities, const char *pOldLevel, const char *pLandmarkName, bool loadGame, bool background) override;
+	void OnLevelInit(const char *pszMapName, const char *pszMapEntities, const char *pszOldLevel, const char *pszLandmarkName, bool bLoadGame, bool bBackground) override;
 	void OnLevelShutdown() override;
 
 public: // 5. core events -- ISource2ModEntities listeners
 	void OnEntitySpawned(CEntityInstance *pEntity) override;
-	Action OnEntityOutput(CEntityInstance *pCaller, const char *pszOutput, CEntityInstance *pActivator, float flDelay, bool post) override;
+	Action OnEntityOutput(CEntityInstance *pCaller, const char *pszOutput, CEntityInstance *pActivator, float flDelay, bool bPost) override;
 
 public: // 5. core events -- ISource2ModHooks handlers: engine callbacks, a client command
-	HookReturn<bool> OnClientConnect(ClientConnectContext &ctx, bool post);
-	HookReturn<void> OnClientPutInServer(ClientPutInServerContext &ctx, bool post);
-	HookReturn<void> OnClientSettingsChanged(ClientSlotContext &ctx, bool post);
-	HookReturn<void> OnClientDisconnect(ClientDisconnectContext &ctx, bool post);
-	HookReturn<void> OnGameFrame(GameFrameContext &ctx, bool post);
-	HookReturn<void> OnClientCommand(FunctionContext &ctx, bool post);
+	HookReturn<bool> OnClientConnect(ClientConnectContext &ctx, bool bPost);
+	HookReturn<void> OnClientPutInServer(ClientPutInServerContext &ctx, bool bPost);
+	HookReturn<void> OnClientSettingsChanged(ClientSlotContext &ctx, bool bPost);
+	HookReturn<void> OnClientDisconnect(ClientDisconnectContext &ctx, bool bPost);
+	HookReturn<void> OnGameFrame(GameFrameContext &ctx, bool bPost);
+	HookReturn<void> OnClientCommand(FunctionContext &ctx, bool bPost);
 
 public: // 20. configs -- ISource2ModConfigListener: configs/cpp_sample/config.json
-	void OnDeclareConfigs(ISource2ModConfigDeclarations *configs) override;
-	bool OnConfigValidate(ISource2ModConfig *config, const ISource2ModJSONValue *root, char *error, size_t maxlen) override;
-	void OnConfigChanged(ISource2ModConfig *config, ConfigChange reason) override;
+	void OnDeclareConfigs(ISource2ModConfigDeclarations *pConfigs) override;
+	bool OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t nMaxlen) override;
+	void OnConfigChanged(ISource2ModConfig *pConfig, ConfigChange eReason) override;
 
 public: // 8. game functions -- a typed point, and any function by gamedata, address or signature
-	HookReturn<TakeDamageContext::Return> OnTakeDamage(TakeDamageContext &ctx, bool post);
-	HookReturn<void> OnGiveNamedItem(FunctionContext &ctx, bool post);
-	HookReturn<void> OnSwitchTeam(FunctionContext &ctx, bool post);
-	HookReturn<void> OnUtilRemove(FunctionContext &ctx, bool post);
-	HookReturn<void> OnSnapViewAngles(FunctionContext &ctx, bool post);
+	HookReturn<TakeDamageContext::Return> OnTakeDamage(TakeDamageContext &ctx, bool bPost);
+	HookReturn<void> OnGiveNamedItem(FunctionContext &ctx, bool bPost);
+	HookReturn<void> OnSwitchTeam(FunctionContext &ctx, bool bPost);
+	HookReturn<void> OnUtilRemove(FunctionContext &ctx, bool bPost);
+	HookReturn<void> OnSnapViewAngles(FunctionContext &ctx, bool bPost);
 
 private: // one per section of plugin.cpp, called from Load() in this order
 	void SetupConVars();

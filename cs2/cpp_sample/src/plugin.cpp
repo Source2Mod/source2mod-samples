@@ -154,7 +154,7 @@ static void ForEachPlayer(FN &&fn)
  *
  * ========================================================================== */
 
-bool SamplePlugin::Load(ISource2ModAPI *api, char* error, size_t maxlen, bool late)
+bool SamplePlugin::Load(ISource2ModAPI *api, char* pszError, size_t nMaxlen, bool bLate)
 {
     // Also points s2sdk's engine globals (g_pSource2Server, g_pCVar, ...)
     // at the engine: SOURCE2MOD_FILLGAMEVARS().
@@ -170,7 +170,7 @@ bool SamplePlugin::Load(ISource2ModAPI *api, char* error, size_t maxlen, bool la
 
     // Section 20: config.json is read (and created from the defaults when it
     // is missing) right here, so everything below can use its values.
-    if (!g_pSource2ModConfigs || !g_pSource2ModConfigs->AddListener(this, error, maxlen))
+    if (!g_pSource2ModConfigs || !g_pSource2ModConfigs->AddListener(this, pszError, nMaxlen))
         return false;
 
     SetupConVars();
@@ -197,7 +197,7 @@ bool SamplePlugin::Load(ISource2ModAPI *api, char* error, size_t maxlen, bool la
     return true;
 }
 
-bool SamplePlugin::Unload(char* error, size_t maxlen)
+bool SamplePlugin::Unload(char* pszError, size_t nMaxlen)
 {
     // The CConVars below are objects in this library, and ConVar_Register handed
     // the engine pointers to them. Without this the engine keeps those pointers
@@ -227,9 +227,9 @@ void SamplePlugin::OnAllSource2ModPluginsLoaded()
      */
 }
 
-void SamplePlugin::OnLevelInit(const char* pMapName, const char* pMapEntities, const char* pOldLevel, const char* pLandmarkName, bool loadGame, bool background)
+void SamplePlugin::OnLevelInit(const char* pszMapName, const char* pszMapEntities, const char* pszOldLevel, const char* pszLandmarkName, bool bLoadGame, bool bBackground)
 {
-    SOURCE2MOD_LOG("OnLevelInit(%s)\n", pMapName);
+    SOURCE2MOD_LOG("OnLevelInit(%s)\n", pszMapName);
 }
 
 void SamplePlugin::OnLevelShutdown()
@@ -364,7 +364,7 @@ void SamplePlugin::SetupCommands()
     // source2mod routes "!sample_command" and "/sample_command" to the same handler.
     // Without a prefix of its own the command also answers to sm_sample_command
     // and s2m_sample_command on the console, as SourceMod admins type them.
-    g_pSource2ModCommands->RegisterConCommand("sample_command", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_command", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         SOURCE2MOD_LOG("Sample command called by %d. Command: %s\n", context.GetPlayerSlot().Get(), args.GetCommandString());
     });
@@ -373,7 +373,7 @@ void SamplePlugin::SetupCommands()
     // with the sm_ prefix: "sm_status" on the console, and "!status" in chat
     // all the same -- the core takes a chat command without its prefix. The
     // engine's own status stays as it is.
-    g_pSource2ModCommands->RegisterConCommand("sm_status", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sm_status", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         SOURCE2MOD_LOG("sm_status called by %d\n", context.GetPlayerSlot().Get());
     });
@@ -382,7 +382,7 @@ void SamplePlugin::SetupCommands()
     // everything after it as one string. The caller is a slot: valid for a
     // player, invalid (-1) for the server console -- CallerOf() and Reply()
     // at the top of this file are built on that.
-    g_pSource2ModCommands->RegisterConCommand("sample_echo", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_echo", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (args.ArgC() < 2)
         {
@@ -399,7 +399,7 @@ void SamplePlugin::SetupCommands()
     // the default triggers; plain "noshake" does not fire it. The handler
     // cannot block the message itself: a public trigger lets it show, a
     // silent one hides it whatever the handler does.
-    g_pSource2ModCommands->RegisterChatListener("noshake", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterChatListener("noshake", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot slot = context.GetPlayerSlot();
         if (!slot.IsValid())
@@ -415,7 +415,7 @@ void SamplePlugin::SetupCommands()
     // Listening in on a command somebody else owns -- the game's, another
     // plugin's. Pre (post = false) may answer with Action::Supersede to stop
     // the command from running at all; post only watches.
-    g_pSource2ModCommands->HookConCommand("jointeam", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post) -> Action
+    g_pSource2ModCommands->HookConCommand("jointeam", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost) -> Action
     {
         // "jointeam 1" is spectator. Refusing it here is the whole of a
         // "no spectators" plugin.
@@ -428,7 +428,7 @@ void SamplePlugin::SetupCommands()
         return Action::Ignore;
     }, false);
 
-    g_pSource2ModCommands->HookConCommand("jointeam", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post) -> Action
+    g_pSource2ModCommands->HookConCommand("jointeam", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost) -> Action
     {
         SOURCE2MOD_LOG("Slot %d ran \"%s\"\n", context.GetPlayerSlot().Get(), args.GetCommandString());
         return Action::Ignore;
@@ -449,23 +449,23 @@ void SamplePlugin::SetupGameEvents()
     // Pre (post = false): the event has been created but nobody has seen it
     // yet. Fields may be changed, dontBroadcast keeps it on the server, and
     // Action::Supersede cancels it outright.
-    g_pSource2ModEvents->HookGameEvent("player_death", [](IGameEvent *event, bool post, bool &dontBroadcast) -> Action
+    g_pSource2ModEvents->HookGameEvent("player_death", [](IGameEvent *pEvent, bool bPost, bool &bDontBroadcast) -> Action
     {
         // Player fields resolve straight to the entity, the slot or the pawn.
-        auto *pVictim = static_cast<CCSPlayerController *>(event->GetPlayerController("userid"));
-        auto *pAttacker = static_cast<CCSPlayerController *>(event->GetPlayerController("attacker"));
+        auto *pVictim = static_cast<CCSPlayerController *>(pEvent->GetPlayerController("userid"));
+        auto *pAttacker = static_cast<CCSPlayerController *>(pEvent->GetPlayerController("attacker"));
 
         SOURCE2MOD_LOG("player_death: %s killed %s with %s%s\n",
                     pAttacker ? pAttacker->GetPlayerName() : "world",
                     pVictim ? pVictim->GetPlayerName() : "?",
-                    event->GetString("weapon"),
-                    event->GetBool("headshot") ? " (headshot)" : "");
+                    pEvent->GetString("weapon"),
+                    pEvent->GetBool("headshot") ? " (headshot)" : "");
 
         // The server still processes the event -- stats, other plugins' post
         // hooks -- but no client is told, so the killfeed never shows it.
         if (sample_hide_bot_deaths.Get() && pVictim && pVictim->IsBot())
         {
-            dontBroadcast = true;
+            bDontBroadcast = true;
             return Action::Override;
         }
 
@@ -474,7 +474,7 @@ void SamplePlugin::SetupGameEvents()
 
     // Post (post = true): the engine is done with it. The place to react.
     // This one gives everybody $1337 at the start of each round.
-    g_pSource2ModEvents->HookGameEvent("round_start", [](IGameEvent *event, bool post, bool &dontBroadcast) -> Action
+    g_pSource2ModEvents->HookGameEvent("round_start", [](IGameEvent *pEvent, bool bPost, bool &bDontBroadcast) -> Action
     {
         ForEachPlayer([](CCSPlayerController *pController)
         {
@@ -485,9 +485,9 @@ void SamplePlugin::SetupGameEvents()
         return Action::Ignore;
     }, true);
 
-    g_pSource2ModEvents->HookGameEvent("player_jump", [](IGameEvent *event, bool post, bool &dontBroadcast) -> Action
+    g_pSource2ModEvents->HookGameEvent("player_jump", [](IGameEvent *pEvent, bool bPost, bool &bDontBroadcast) -> Action
     {
-        SOURCE2MOD_LOG("player_jump: slot %d\n", event->GetPlayerSlot("userid").Get());
+        SOURCE2MOD_LOG("player_jump: slot %d\n", pEvent->GetPlayerSlot("userid").Get());
         return Action::Ignore;
     }, true);
 
@@ -498,7 +498,7 @@ void SamplePlugin::SetupGameEvents()
     //   * FireEventToClient() -- to one player only, which the server itself
     //                            never sees. That is what makes per-player HUD
     //                            text out of show_survival_respawn_status.
-    g_pSource2ModCommands->RegisterConCommand("sample_event", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_event", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -593,10 +593,10 @@ void SamplePlugin::OnEntitySpawned(CEntityInstance* pEntity)
     });
 }
 
-Action SamplePlugin::OnEntityOutput(CEntityInstance* pCaller, const char* pszOutput, CEntityInstance* pActivator, float flDelay, bool post)
+Action SamplePlugin::OnEntityOutput(CEntityInstance* pCaller, const char* pszOutput, CEntityInstance* pActivator, float flDelay, bool bPost)
 {
     // Called pre and post; one log line is enough.
-    if (!post)
+    if (!bPost)
     {
         SOURCE2MOD_LOG("%s fired %s (activator: %s)\n",
                     pCaller ? pCaller->GetClassname() : "?", pszOutput,
@@ -606,7 +606,7 @@ Action SamplePlugin::OnEntityOutput(CEntityInstance* pCaller, const char* pszOut
     return Action::Ignore;
 }
 
-HookReturn<bool> SamplePlugin::OnClientConnect(ClientConnectContext& ctx, bool post)
+HookReturn<bool> SamplePlugin::OnClientConnect(ClientConnectContext& ctx, bool bPost)
 {
     SOURCE2MOD_LOG("OnClientConnect(%d, \"%s\", %lld, \"%s\")\n", ctx.slot.Get(), ctx.name, ctx.xuid, ctx.networkId);
 
@@ -624,19 +624,19 @@ HookReturn<bool> SamplePlugin::OnClientConnect(ClientConnectContext& ctx, bool p
     return Action::Ignore;
 }
 
-HookReturn<void> SamplePlugin::OnClientPutInServer(ClientPutInServerContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnClientPutInServer(ClientPutInServerContext& ctx, bool bPost)
 {
     SOURCE2MOD_LOG("OnClientPutInServer(%d, \"%s\", %d, %lld)\n", ctx.slot.Get(), ctx.name, ctx.type, ctx.xuid);
     return Action::Ignore;
 }
 
-HookReturn<void> SamplePlugin::OnClientSettingsChanged(ClientSlotContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnClientSettingsChanged(ClientSlotContext& ctx, bool bPost)
 {
     SOURCE2MOD_LOG("OnClientSettingsChanged(%d)\n", ctx.slot.Get());
     return Action::Ignore;
 }
 
-HookReturn<void> SamplePlugin::OnClientDisconnect(ClientDisconnectContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnClientDisconnect(ClientDisconnectContext& ctx, bool bPost)
 {
     SOURCE2MOD_LOG("OnClientDisconnect(%d, %d, \"%s\", %lld, \"%s\")\n", ctx.slot.Get(), ctx.reason, ctx.name, ctx.xuid, ctx.networkId);
 
@@ -649,7 +649,7 @@ HookReturn<void> SamplePlugin::OnClientDisconnect(ClientDisconnectContext& ctx, 
     return Action::Ignore;
 }
 
-HookReturn<void> SamplePlugin::OnGameFrame(GameFrameContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnGameFrame(GameFrameContext& ctx, bool bPost)
 {
     // Runs every tick, right after the game's own GameFrame -- 64 times a
     // second, so keep it cheap. `ctx.simulating` is false while the game is
@@ -657,7 +657,7 @@ HookReturn<void> SamplePlugin::OnGameFrame(GameFrameContext& ctx, bool post)
     return Action::Ignore;
 }
 
-HookReturn<void> SamplePlugin::OnClientCommand(FunctionContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnClientCommand(FunctionContext& ctx, bool bPost)
 {
     // A Function point's context reads the call by index, `this` being 0.
     const CCommand *pArgs = ctx.GetArg<const CCommand *>(2);
@@ -689,7 +689,7 @@ void SamplePlugin::SetupNetMessages()
     // Sending. Allocate by id (or by name, NET_MSG_ALLOC_BY_NAME), set fields
     // by their .proto names, send, free. The message is yours throughout:
     // sending does not consume it, so one message can go out many times.
-    g_pSource2ModCommands->RegisterConCommand("sample_shake", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_shake", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         void *pMsg = NET_MSG_ALLOC_BY_ID(UM_Shake);
         if (!pMsg)
@@ -714,18 +714,18 @@ void SamplePlugin::SetupNetMessages()
     // included, with the recipients as a bitmask that may be edited. The
     // message may be edited too: the clients get what is left when the hooks
     // are done. Action::Supersede drops it for everybody.
-    g_pSource2ModNetworkMessages->HookServerMessage([this](uint64_t *clients, int messageid, void *msg) -> Action
+    g_pSource2ModNetworkMessages->HookServerMessage([this](uint64_t *pClients, int nMessageid, void *pMsg) -> Action
     {
-        if (messageid != UM_Shake)
+        if (nMessageid != UM_Shake)
             return Action::Ignore;
 
         // Changing a field: no shake stronger than sample_shake_max.
         const float flMax = sample_shake_max.Get();
-        if (g_pSource2ModNetworkMessages->GetFloat(msg, "amplitude") > flMax)
-            g_pSource2ModNetworkMessages->SetFloat(msg, "amplitude", flMax);
+        if (g_pSource2ModNetworkMessages->GetFloat(pMsg, "amplitude") > flMax)
+            g_pSource2ModNetworkMessages->SetFloat(pMsg, "amplitude", flMax);
 
         // Changing the recipients: not to those who typed !noshake.
-        *clients &= ~m_NoShakeMask;
+        *pClients &= ~m_NoShakeMask;
 
         // The handle is the protobuf itself, for those who would rather use
         // the generated class than field names:
@@ -738,15 +738,15 @@ void SamplePlugin::SetupNetMessages()
 
     // Client -> server. Here: a voice mute. The packets of a muted player are
     // dropped before the server looks at them, so nobody hears them.
-    g_pSource2ModNetworkMessages->HookClientMessage([this](CPlayerSlot slot, int messageid, void *msg) -> Action
+    g_pSource2ModNetworkMessages->HookClientMessage([this](CPlayerSlot slot, int nMessageid, void *pMsg) -> Action
     {
-        if (messageid == clc_VoiceData && ((m_VoiceMutedMask >> slot.Get()) & 1))
+        if (nMessageid == clc_VoiceData && ((m_VoiceMutedMask >> slot.Get()) & 1))
             return Action::Supersede;
 
         return Action::Ignore;
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_mute", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_mute", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (args.ArgC() < 2)
         {
@@ -780,7 +780,7 @@ void SamplePlugin::SetupNetMessages()
 void SamplePlugin::SetupSounds()
 {
     // The short way: one call, one player, heard "in the head" -- no position.
-    g_pSource2ModCommands->RegisterConCommand("sample_sound", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_sound", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot slot = context.GetPlayerSlot();
         const char *pszSound = args.ArgC() >= 2 ? args.Arg(1) : "Weapon_AK47.Single";
@@ -793,7 +793,7 @@ void SamplePlugin::SetupSounds()
 
     // The long way: a sound object. Source, volume, pitch, any other public
     // parameter of the sound event, and exactly who hears it.
-    g_pSource2ModCommands->RegisterConCommand("sample_sound_world", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_sound_world", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerPawn *pPawn = AlivePawnOf(context);
         if (!pPawn)
@@ -828,16 +828,16 @@ void SamplePlugin::SetupSounds()
 
     // The game's own sounds, on their way to the clients. Ignore leaves one
     // alone, Override sends it with the changes made here, Supersede drops it.
-    g_pSource2ModSounds->HookSound([](ISource2ModSound *sound) -> Action
+    g_pSource2ModSounds->HookSound([](ISource2ModSound *pSound) -> Action
     {
         // Sounds travel as hashes. Hash the names you care about once and
         // compare numbers.
         static const uint32_t s_nKnifeHit = g_pSource2ModSounds->HashSoundName("Weapon_Knife.Hit");
 
-        if (sound->GetNameHash() != s_nKnifeHit)
+        if (pSound->GetNameHash() != s_nKnifeHit)
             return Action::Ignore;
 
-        sound->SetPitch(1.5f);
+        pSound->SetPitch(1.5f);
         return Action::Override;
     });
 }
@@ -867,7 +867,7 @@ void SamplePlugin::SetupGameFunctions()
     // A lambda, Post: runs after the game's PostThink, for every pawn every
     // tick -- do as little as possible here. A handler of a function without
     // a return value answers the action alone.
-    g_pSource2ModHooks->Hook(HookPoint::PostThink, HookTarget::All(), [](PostThinkContext& ctx, bool post) -> HookReturn<void>
+    g_pSource2ModHooks->Hook(HookPoint::PostThink, HookTarget::All(), [](PostThinkContext& ctx, bool bPost) -> HookReturn<void>
     {
         return Action::Ignore;
     }, true);
@@ -903,7 +903,7 @@ void SamplePlugin::SetupGameFunctions()
     g_pSource2ModHooks->Hook(HookPoint::Function(pSnapViewAngles), HookTarget::All(), { this, &SamplePlugin::OnSnapViewAngles });
 
     // Calling. An address and a function pointer type are all it takes.
-    g_pSource2ModCommands->RegisterConCommand("sample_swap", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_swap", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller || pCaller->m_iTeamNum() < 2)
@@ -940,7 +940,7 @@ void SamplePlugin::SetupGameFunctions()
 
 // 2. The address, a method: every item a player is given -- sample_give
 // below, buying, a round's loadout. Pre.
-HookReturn<void> SamplePlugin::OnGiveNamedItem(FunctionContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnGiveNamedItem(FunctionContext& ctx, bool bPost)
 {
     const char *pszItem = ctx.GetArg<const char *>(1);
     SOURCE2MOD_LOG("GiveNamedItem: %s\n", pszItem ? pszItem : "?");
@@ -952,7 +952,7 @@ HookReturn<void> SamplePlugin::OnGiveNamedItem(FunctionContext& ctx, bool post)
 
 // 2. The address, a free function: every entity the game removes. That is a
 // lot of them, so it only looks at weapons.
-HookReturn<void> SamplePlugin::OnUtilRemove(FunctionContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnUtilRemove(FunctionContext& ctx, bool bPost)
 {
     CEntityInstance *pEntity = ctx.GetArg<CEntityInstance *>(0);
     if (pEntity && !V_strncmp(pEntity->GetClassname(), "weapon_", 7))
@@ -964,7 +964,7 @@ HookReturn<void> SamplePlugin::OnUtilRemove(FunctionContext& ctx, bool post)
 // 3. The hardcoded pattern: a pawn's view snapped to new angles -- a
 // teleport with angles, a respawn. Changing *pAngles here changes where it
 // looks.
-HookReturn<void> SamplePlugin::OnSnapViewAngles(FunctionContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnSnapViewAngles(FunctionContext& ctx, bool bPost)
 {
     // Bots have their views snapped all the time; only players are worth a
     // log line.
@@ -981,7 +981,7 @@ HookReturn<void> SamplePlugin::OnSnapViewAngles(FunctionContext& ctx, bool post)
 
 // 1. The gamedata entry: every team switch, the one sample_swap makes above
 // included. Pre, so the player is still on the old team here.
-HookReturn<void> SamplePlugin::OnSwitchTeam(FunctionContext& ctx, bool post)
+HookReturn<void> SamplePlugin::OnSwitchTeam(FunctionContext& ctx, bool bPost)
 {
     auto *pController = ctx.GetArg<CCSPlayerController *>(0);
     const int nTeam = ctx.GetArg<int>(1);
@@ -994,7 +994,7 @@ HookReturn<void> SamplePlugin::OnSwitchTeam(FunctionContext& ctx, bool post)
     return Action::Ignore;
 }
 
-HookReturn<TakeDamageContext::Return> SamplePlugin::OnTakeDamage(TakeDamageContext& ctx, bool post)
+HookReturn<TakeDamageContext::Return> SamplePlugin::OnTakeDamage(TakeDamageContext& ctx, bool bPost)
 {
     // The context holds the call: the entity taking damage, the damage info,
     // the result, and for a function with a return value ctx.result.
@@ -1033,7 +1033,7 @@ HookReturn<TakeDamageContext::Return> SamplePlugin::OnTakeDamage(TakeDamageConte
 
 void SamplePlugin::SetupEntityCommands()
 {
-    g_pSource2ModCommands->RegisterConCommand("sample_hp", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_hp", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerPawn *pPawn = AlivePawnOf(context);
         if (!pPawn)
@@ -1047,7 +1047,7 @@ void SamplePlugin::SetupEntityCommands()
         Reply(context, "Health: %d -> %d", nOld, pPawn->m_iHealth());
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_up", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_up", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerPawn *pPawn = AlivePawnOf(context);
         if (!pPawn)
@@ -1058,7 +1058,7 @@ void SamplePlugin::SetupEntityCommands()
         pPawn->Teleport(&vecTarget, nullptr, nullptr);
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_give", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_give", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerPawn *pPawn = AlivePawnOf(context);
         if (!pPawn)
@@ -1075,7 +1075,7 @@ void SamplePlugin::SetupEntityCommands()
             Reply(context, "Could not give \"%s\".", pszItem);
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_strip", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_strip", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (CCSPlayerPawn *pPawn = AlivePawnOf(context))
         {
@@ -1084,13 +1084,13 @@ void SamplePlugin::SetupEntityCommands()
         }
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_slay", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_slay", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (CCSPlayerPawn *pPawn = AlivePawnOf(context))
             pPawn->CommitSuicide(false, true);
     });
 
-    g_pSource2ModCommands->RegisterConCommand("sample_respawn", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_respawn", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (CCSPlayerController *pCaller = CallerOf(context))
             pCaller->Respawn();
@@ -1098,7 +1098,7 @@ void SamplePlugin::SetupEntityCommands()
 
     // Finding: by classname, one after another. nullptr starts the search,
     // the last match continues it.
-    g_pSource2ModCommands->RegisterConCommand("sample_break", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_break", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         int nBroken = 0;
 
@@ -1115,7 +1115,7 @@ void SamplePlugin::SetupEntityCommands()
     });
 
     // What is under the crosshair.
-    g_pSource2ModCommands->RegisterConCommand("sample_aim", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_aim", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -1132,7 +1132,7 @@ void SamplePlugin::SetupEntityCommands()
     });
 
     // The game rules are an entity like any other, and Source2Mod keeps it at hand.
-    g_pSource2ModCommands->RegisterConCommand("sample_endround", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_endround", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (CCSGameRules *pGameRules = GET_GAME_RULES())
             pGameRules->TerminateRound(5.0f, 10 /* round draw */);
@@ -1152,7 +1152,7 @@ void SamplePlugin::SetupTimers()
 {
     // NEXT_FRAME is in OnEntitySpawned() (section 5), one-shot timers are in
     // sample_sound_world (section 7). This is the one that repeats.
-    g_pSource2ModCommands->RegisterConCommand("sample_countdown", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_countdown", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         // A Timer* is good until the timer ends. A one-shot ends after it
         // fires, a repeating one when it is killed -- by you, or by a map
@@ -1202,7 +1202,7 @@ void SamplePlugin::SetupTransmit()
     // sample_hide <slot>: toggles whether the caller sees that player. The
     // controller is what gets hooked -- its visibility is applied to the pawn
     // it drives, the controller itself keeps going so the scoreboard is whole.
-    g_pSource2ModCommands->RegisterConCommand("sample_hide", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_hide", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -1246,15 +1246,15 @@ void SamplePlugin::SetupTransmit()
     //
     // It runs every tick for every viewer, so the expensive part (who owns
     // what) is done once at the top and only the bit work is per viewer.
-    g_pSource2ModTransmit->HookCheckTransmit([](ISource2ModTransmitInfo *const *infos, int infoCount, const uint16_t *entityIndices, int entityCount)
+    g_pSource2ModTransmit->HookCheckTransmit([](ISource2ModTransmitInfo *const *ppInfos, int nInfoCount, const uint16_t *pEntityIndices, int nEntityCount)
     {
         struct Owned { int index; int ownerSlot; };
         static std::vector<Owned> s_owned;
         s_owned.clear();
 
-        for (int e = 0; e < entityCount; e++)
+        for (int e = 0; e < nEntityCount; e++)
         {
-            CBaseEntity *pEntity = CBaseEntity::FromIndex<CBaseEntity>(entityIndices[e]);
+            CBaseEntity *pEntity = CBaseEntity::FromIndex<CBaseEntity>(pEntityIndices[e]);
             if (!pEntity || V_strncmp(pEntity->GetClassname(), "weapon_", 7) != 0)
                 continue;
 
@@ -1263,12 +1263,12 @@ void SamplePlugin::SetupTransmit()
             if (!pController)
                 continue;
 
-            s_owned.push_back({ entityIndices[e], pController->GetPlayerSlot().Get() });
+            s_owned.push_back({ pEntityIndices[e], pController->GetPlayerSlot().Get() });
         }
 
-        for (int i = 0; i < infoCount; i++)
+        for (int i = 0; i < nInfoCount; i++)
         {
-            ISource2ModTransmitInfo *pInfo = infos[i];
+            ISource2ModTransmitInfo *pInfo = ppInfos[i];
             const int viewerSlot = pInfo->GetPlayerSlot().Get();
 
             for (const Owned &o : s_owned)
@@ -1309,34 +1309,34 @@ void SamplePlugin::SetupTransmit()
 static Source2ModHandleType g_CounterType = 0;
 
 // Sample_Add(int a, int b): params[0] is the count, the arguments follow.
-static cell_t Native_Add(SourcePawn::IPluginContext *ctx, const cell_t *params)
+static cell_t Native_Add(SourcePawn::IPluginContext *pCtx, const cell_t *pParams)
 {
-    return params[1] + params[2];
+    return pParams[1] + pParams[2];
 }
 
 // Sample_Echo(char[] buffer, int maxlen, const char[] fmt, any ...): the
 // core's formatter, then into the script's buffer.
-static cell_t Native_Echo(SourcePawn::IPluginContext *ctx, const cell_t *params)
+static cell_t Native_Echo(SourcePawn::IPluginContext *pCtx, const cell_t *pParams)
 {
     char szBuffer[256];
     size_t written = 0;
-    if (!g_pSource2ModNatives->FormatString(ctx, params, 3, szBuffer, sizeof(szBuffer), &written))
+    if (!g_pSource2ModNatives->FormatString(pCtx, pParams, 3, szBuffer, sizeof(szBuffer), &written))
         return 0;   // the error is reported to the script already
 
-    ctx->StringToLocalUTF8(params[1], params[2], szBuffer, &written);
+    pCtx->StringToLocalUTF8(pParams[1], pParams[2], szBuffer, &written);
     return static_cast<cell_t>(written);
 }
 
 // Sample_CreateCounter(int start): a handle the script owns -- closed with
 // delete / CloseHandle, or when the script unloads.
-static cell_t Native_CreateCounter(SourcePawn::IPluginContext *ctx, const cell_t *params)
+static cell_t Native_CreateCounter(SourcePawn::IPluginContext *pCtx, const cell_t *pParams)
 {
-    return g_pSource2ModNatives->CreateHandle(g_CounterType, new int(params[1]), ctx);
+    return g_pSource2ModNatives->CreateHandle(g_CounterType, new int(pParams[1]), pCtx);
 }
 
-static cell_t Native_Increment(SourcePawn::IPluginContext *ctx, const cell_t *params)
+static cell_t Native_Increment(SourcePawn::IPluginContext *pCtx, const cell_t *pParams)
 {
-    int *pCounter = static_cast<int *>(g_pSource2ModNatives->ReadHandle(ctx, params[1], g_CounterType));
+    int *pCounter = static_cast<int *>(g_pSource2ModNatives->ReadHandle(pCtx, pParams[1], g_CounterType));
     return pCounter ? ++*pCounter : 0;
 }
 
@@ -1358,9 +1358,9 @@ void SamplePlugin::SetupScriptNatives()
         return;
     }
 
-    g_CounterType = g_pSource2ModNatives->CreateHandleType("SampleCounter", [](void *object)
+    g_CounterType = g_pSource2ModNatives->CreateHandleType("SampleCounter", [](void *pObject)
     {
-        delete static_cast<int *>(object);
+        delete static_cast<int *>(pObject);
     });
 
     g_pSource2ModNatives->AddNatives(g_SampleNatives);
@@ -1376,7 +1376,7 @@ void SamplePlugin::SetupScriptNatives()
 // A reply that arrives frames later: the command context is gone by then, so
 // the slot travels with the request -- the player's chat, or the console for
 // -1. The player may have left in between; then nobody is told.
-static void ReplyToSlot(int slot, const char *pszFormat, ...)
+static void ReplyToSlot(int nSlot, const char *pszFormat, ...)
 {
     char szBuffer[512];
 
@@ -1385,9 +1385,9 @@ static void ReplyToSlot(int slot, const char *pszFormat, ...)
     vsnprintf(szBuffer, sizeof(szBuffer), pszFormat, args);
     va_end(args);
 
-    if (slot < 0)
+    if (nSlot < 0)
         SOURCE2MOD_CONPRINTF("%s\n", szBuffer);
-    else if (CCSPlayerController *pPlayer = CCSPlayerController::FromSlot(slot))
+    else if (CCSPlayerController *pPlayer = CCSPlayerController::FromSlot(nSlot))
         pPlayer->PrintToChat(szBuffer);
 }
 
@@ -1423,20 +1423,20 @@ void SamplePlugin::SetupPathsAndPermissions()
 
     // A command with a permission: the core checks it before the handler
     // runs, and permissions.json's "Overrides" can re-assign it.
-    g_pSource2ModCommands->RegisterConCommand("sample_admin", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_admin", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         Reply(context, "You have sample.admin.");
     }, "sample.admin");
 
     // What a player who lacks it is told, instead of the core's default line.
-    g_pSource2ModPermissions->SetAccessDeniedHandler([](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, const char *permission)
+    g_pSource2ModPermissions->SetAccessDeniedHandler([](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, const char *pszPermission)
     {
-        Reply(context, "%s needs %s -- try sample_vip.", args.Arg(0), permission);
+        Reply(context, "%s needs %s -- try sample_vip.", args.Arg(0), pszPermission);
     });
 
     // What the caller holds. SteamIDs are 64-bit; 0 until the player is
     // authorized with Steam.
-    g_pSource2ModCommands->RegisterConCommand("sample_perm", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_perm", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot slot = context.GetPlayerSlot();
         if (!slot.IsValid())
@@ -1457,7 +1457,7 @@ void SamplePlugin::SetupPathsAndPermissions()
 
     // Joining and leaving the group. Runtime grants are not written to
     // permissions.json; "s2m admins reload" keeps them.
-    g_pSource2ModCommands->RegisterConCommand("sample_vip", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_vip", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot slot = context.GetPlayerSlot();
         const uint64 steamId = slot.IsValid() ? g_pSource2ModPermissions->GetPlayerSteamID(slot) : 0;
@@ -1487,7 +1487,7 @@ void SamplePlugin::SetupPathsAndPermissions()
 
 void SamplePlugin::SetupTraces()
 {
-    g_pSource2ModCommands->RegisterConCommand("sample_trace", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_trace", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerPawn *pPawn = AlivePawnOf(context);
         if (!pPawn)
@@ -1541,7 +1541,7 @@ void SamplePlugin::SetupGameSystems()
     // sample_remove: removes what is under the crosshair through UTIL_Remove,
     // called by the address the core resolved -- section 8 calls by gamedata
     // name, this is the third way.
-    g_pSource2ModCommands->RegisterConCommand("sample_remove", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_remove", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -1598,7 +1598,7 @@ void SamplePlugin::SetupJsonAndHttp()
 
     // sample_http [url]: a GET through Steam's HTTP client, off the game
     // thread; the callback runs on a game frame. GitHub wants a User-Agent.
-    g_pSource2ModCommands->RegisterConCommand("sample_http", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_http", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (!g_pSource2ModHTTP->IsAvailable())
         {
@@ -1655,7 +1655,7 @@ static Source2ModSQLConnectionInfo MySQLInfo()
 void SamplePlugin::SetupMySQL()
 {
     // sample_mysql [text]: one query with a "?" parameter, escaped for you.
-    g_pSource2ModCommands->RegisterConCommand("sample_mysql", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_mysql", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (sample_mysql_host.Get().IsEmpty())
         {
@@ -1683,7 +1683,7 @@ void SamplePlugin::SetupMySQL()
     });
 
     // sample_mysql_txn: a connection, then two queries as one transaction.
-    g_pSource2ModCommands->RegisterConCommand("sample_mysql_txn", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_mysql_txn", [this](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (sample_mysql_host.Get().IsEmpty())
         {
@@ -1713,9 +1713,9 @@ void SamplePlugin::SetupMySQL()
                 ISource2ModSQLResult *pTables = queries[1]->GetResultSet();
                 if (pVersion && pVersion->FetchRow() && pTables && pTables->FetchRow())
                     ReplyToSlot(slot, "MySQL %s, %d tables", pVersion->GetString(0), pTables->GetInt(0));
-            }, [slot](std::string error, int failIndex)
+            }, [slot](std::string strError, int nFailIndex)
             {
-                ReplyToSlot(slot, "Transaction failed at query %d: %s", failIndex, error.c_str());
+                ReplyToSlot(slot, "Transaction failed at query %d: %s", nFailIndex, strError.c_str());
             });
         });
     });
@@ -1747,9 +1747,9 @@ static void GiveItem(CCSPlayerController *pPlayer, const char *pszItem)
         pPawn->m_pItemServices()->GiveNamedItem(pszItem);
 }
 
-static const char *MenuEndReasonName(MenuEndReason reason)
+static const char *MenuEndReasonName(MenuEndReason eReason)
 {
-    switch (reason)
+    switch (eReason)
     {
         case MenuEndReason::Selected:     return "an option closed it";
         case MenuEndReason::Exit:         return "exit";
@@ -1813,9 +1813,9 @@ public:
     }
 
     // The menu went away for a player -- not called when the plugin unloads.
-    void OnMenuEnd(CCSPlayerController *pPlayer, MenuEndReason reason) override
+    void OnMenuEnd(CCSPlayerController *pPlayer, MenuEndReason eReason) override
     {
-        SOURCE2MOD_LOG("Menu closed for %s: %s\n", pPlayer ? pPlayer->GetPlayerName() : "?", MenuEndReasonName(reason));
+        SOURCE2MOD_LOG("Menu closed for %s: %s\n", pPlayer ? pPlayer->GetPlayerName() : "?", MenuEndReasonName(eReason));
     }
 
 private:
@@ -1880,16 +1880,16 @@ public:
         player_->PrintToCenterHtml(html.c_str(), 3, true);
     }
 
-    void OnKeyPress(CCSPlayerController *pPlayer, int key) override
+    void OnKeyPress(CCSPlayerController *pPlayer, int nKey) override
     {
-        if (pPlayer != player_ || key < 1 || key > 9 || !(KeyMask() & (1u << key)))
+        if (pPlayer != player_ || nKey < 1 || nKey > 9 || !(KeyMask() & (1u << nKey)))
             return;
 
-        m_nCounts[key]++;
+        m_nCounts[nKey]++;
         m_nTotal++;
-        SOURCE2MOD_LOG("Key test: %s pressed %d on page %d (%d presses)\n", pPlayer->GetPlayerName(), key, m_nPage + 1, m_nTotal);
+        SOURCE2MOD_LOG("Key test: %s pressed %d on page %d (%d presses)\n", pPlayer->GetPlayerName(), nKey, m_nPage + 1, m_nTotal);
 
-        if (key == 9)
+        if (nKey == 9)
             m_nPage = 1 - m_nPage;
 
         Display();
@@ -1911,7 +1911,7 @@ void SamplePlugin::SetupMenus()
 {
 
     // sample_keytest opens the key test, or closes it when it is open.
-    g_pSource2ModCommands->RegisterConCommand("sample_keytest", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_keytest", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -1927,7 +1927,7 @@ void SamplePlugin::SetupMenus()
     });
 
     // sample_menu opens it, or closes it when it is already open.
-    g_pSource2ModCommands->RegisterConCommand("sample_menu", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_menu", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         CCSPlayerController *pCaller = CallerOf(context);
         if (!pCaller)
@@ -1944,7 +1944,7 @@ void SamplePlugin::SetupMenus()
 
     // sample_hud: hooks the button clicks of every custom HUD layout on the
     // map. The hook goes with the layout entity, or with the plugin.
-    g_pSource2ModCommands->RegisterConCommand("sample_hud", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_hud", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         int nHooked = 0;
 
@@ -2004,7 +2004,7 @@ void SamplePlugin::SetupScripts()
 
     // sample_script: runs the source above as a point_script named
     // cpp_sample_script; running it again replaces it (a hot reload).
-    g_pSource2ModCommands->RegisterConCommand("sample_script", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_script", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (!g_pSource2ModScripts->CanRunSource())
         {
@@ -2017,7 +2017,7 @@ void SamplePlugin::SetupScripts()
     });
 
     // sample_script_ping: native -> script; the script answers "pong".
-    g_pSource2ModCommands->RegisterConCommand("sample_script_ping", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_script_ping", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         if (!SCRIPTS_FIRE_INPUT("cpp_sample_script", "ping"))
             Reply(context, "Run sample_script first.");
@@ -2036,7 +2036,7 @@ void SamplePlugin::SetupScripts()
  *
  * ========================================================================== */
 
-void SamplePlugin::OnDeclareConfigs(ISource2ModConfigDeclarations *configs)
+void SamplePlugin::OnDeclareConfigs(ISource2ModConfigDeclarations *pConfigs)
 {
     // The defaults key by key; "/a/b" is a member of a nested object. The
     // comments go into config.example.json and the first config.json. The
@@ -2050,37 +2050,37 @@ void SamplePlugin::OnDeclareConfigs(ISource2ModConfigDeclarations *configs)
 
     // configs/cpp_sample/config.json. More configs are more Add() calls; one
     // for later (say, per map) is g_pSource2ModConfigs->Register().
-    configs->Add("config", defaults.Json());
+    pConfigs->Add("config", defaults.Json());
 }
 
-bool SamplePlugin::OnConfigValidate(ISource2ModConfig *config, const ISource2ModJSONValue *root, char *error, size_t maxlen)
+bool SamplePlugin::OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t nMaxlen)
 {
     // A refused file keeps the previous one live (and fails the first load).
-    if (root->Get("Feature")->GetFloat("Strength") < 0.0f)
+    if (pRoot->Get("Feature")->GetFloat("Strength") < 0.0f)
     {
-        snprintf(error, maxlen, "Feature.Strength must not be negative");
+        snprintf(pszError, nMaxlen, "Feature.Strength must not be negative");
         return false;
     }
     return true;
 }
 
-void SamplePlugin::OnConfigChanged(ISource2ModConfig *config, ConfigChange reason)
+void SamplePlugin::OnConfigChanged(ISource2ModConfig *pConfig, ConfigChange eReason)
 {
-    const ISource2ModJSONValue *root = config->Root();
+    const ISource2ModJSONValue *root = pConfig->Root();
     m_sConfigPrefix = root->GetString("Prefix");
     m_bFeatureEnabled = root->Get("Feature")->GetBool("Enabled");
     m_flFeatureStrength = root->Get("Feature")->GetFloat("Strength");
     m_nConfigAdmins = root->Get("Admins")->Count();
 
     SOURCE2MOD_LOG("config.json %s: feature %s, strength %.1f, %d admin(s)\n",
-                   reason == ConfigChange::Loaded ? "loaded" : "reloaded", m_bFeatureEnabled ? "on" : "off",
+                   eReason == ConfigChange::Loaded ? "loaded" : "reloaded", m_bFeatureEnabled ? "on" : "off",
                    m_flFeatureStrength, m_nConfigAdmins);
 }
 
 void SamplePlugin::SetupConfigs()
 {
     // sample_config: what config.json holds now.
-    g_pSource2ModCommands->RegisterConCommand("sample_config", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_config", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         ISource2ModConfig *config = PLUGIN_CONFIG("config");
         Reply(context, "%s feature %s, strength %.1f, %d admin(s) -- %s (generation %u)", g_Plugin.m_sConfigPrefix.c_str(),
@@ -2091,7 +2091,7 @@ void SamplePlugin::SetupConfigs()
     // sample_config_toggle: flips Feature.Enabled in memory and writes the
     // file (the old one is kept as config.json.bak). A Set does not call
     // OnConfigChanged() -- the plugin made the change itself.
-    g_pSource2ModCommands->RegisterConCommand("sample_config_toggle", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_config_toggle", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         ISource2ModConfig *config = PLUGIN_CONFIG("config");
         g_Plugin.m_bFeatureEnabled = !g_Plugin.m_bFeatureEnabled;
@@ -2118,9 +2118,9 @@ void SamplePlugin::SetupConfigs()
  *
  * ========================================================================== */
 
-static const char *QueryResultName(ESource2ModConVarQueryResult result)
+static const char *QueryResultName(ESource2ModConVarQueryResult eResult)
 {
-    switch (result)
+    switch (eResult)
     {
         case SOURCE2MOD_CVARQUERY_OKAY: return "ok";
         case SOURCE2MOD_CVARQUERY_NOTFOUND: return "no such ConVar";
@@ -2134,7 +2134,7 @@ static const char *QueryResultName(ESource2ModConVarQueryResult result)
 void SamplePlugin::SetupClients()
 {
     // sample_clients: every slot that has a client, as the engine sees it.
-    g_pSource2ModCommands->RegisterConCommand("sample_clients", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_clients", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         for (int i = 0; i < MaxClients(); i++)
         {
@@ -2154,7 +2154,7 @@ void SamplePlugin::SetupClients()
     // sample_cvar <name>: asks the caller's game for one of its ConVars. The
     // command has long returned when the answer arrives, so the reply goes
     // to the slot, not through the command context.
-    g_pSource2ModCommands->RegisterConCommand("sample_cvar", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_cvar", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot caller = context.GetPlayerSlot();
         if (!caller.IsValid() || args.ArgC() < 2)
@@ -2164,11 +2164,11 @@ void SamplePlugin::SetupClients()
         }
 
         const int cookie = g_pSource2ModClients->QueryClientConVar(caller, args.Arg(1),
-            [](CPlayerSlot slot, int cookie, ESource2ModConVarQueryResult result, const char *name, const char *value)
+            [](CPlayerSlot slot, int nCookie, ESource2ModConVarQueryResult eResult, const char *pszName, const char *pszValue)
         {
             char szBuffer[256];
-            snprintf(szBuffer, sizeof(szBuffer), "%s: %s%s%s", name, QueryResultName(result),
-                     result == SOURCE2MOD_CVARQUERY_OKAY ? " = " : "", value);
+            snprintf(szBuffer, sizeof(szBuffer), "%s: %s%s%s", pszName, QueryResultName(eResult),
+                     eResult == SOURCE2MOD_CVARQUERY_OKAY ? " = " : "", pszValue);
             g_pSource2ModClients->PrintToChat(slot, szBuffer);
         });
 
@@ -2178,7 +2178,7 @@ void SamplePlugin::SetupClients()
 
     // sample_kickme: Disconnect runs on the next frame, so it is safe from
     // inside this very client's command.
-    g_pSource2ModCommands->RegisterConCommand("sample_kickme", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool post)
+    g_pSource2ModCommands->RegisterConCommand("sample_kickme", [](const Source2ModCommandContext& context, const Source2ModCommandArgs& args, bool bPost)
     {
         const CPlayerSlot caller = context.GetPlayerSlot();
         if (caller.IsValid())
