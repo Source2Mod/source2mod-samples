@@ -136,8 +136,8 @@ class SamplePlugin final : public ISource2ModPlugin,
                            public ISource2ModConfigListener
 {
 public:
-	bool Load(ISource2ModAPI *api, char *pszError, size_t nMaxlen, bool bLate) override;
-	bool Unload(char *pszError, size_t nMaxlen) override;
+	bool Load(ISource2ModAPI *api, char *pszError, size_t uMaxlen, bool bLate) override;
+	bool Unload(char *pszError, size_t uMaxlen) override;
 
 public: // 1. lifecycle -- ISource2ModListener
 	void OnAllSource2ModPluginsLoaded() override;
@@ -158,7 +158,7 @@ public: // 5. core events -- ISource2ModHooks handlers: engine callbacks, a clie
 
 public: // 20. configs -- ISource2ModConfigListener: configs/cpp_sample/config.json
 	void OnDeclareConfigs(ISource2ModConfigDeclarations *pConfigs) override;
-	bool OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t nMaxlen) override;
+	bool OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t uMaxlen) override;
 	void OnConfigChanged(ISource2ModConfig *pConfig, ConfigChange eReason) override;
 
 public: // 8. game functions -- a typed point, and any function by gamedata, address or signature

@@ -154,7 +154,7 @@ static void ForEachPlayer(FN &&fn)
  *
  * ========================================================================== */
 
-bool SamplePlugin::Load(ISource2ModAPI *api, char* pszError, size_t nMaxlen, bool bLate)
+bool SamplePlugin::Load(ISource2ModAPI *api, char* pszError, size_t uMaxlen, bool bLate)
 {
     // Also points s2sdk's engine globals (g_pSource2Server, g_pCVar, ...)
     // at the engine: SOURCE2MOD_FILLGAMEVARS().
@@ -170,7 +170,7 @@ bool SamplePlugin::Load(ISource2ModAPI *api, char* pszError, size_t nMaxlen, boo
 
     // Section 20: config.json is read (and created from the defaults when it
     // is missing) right here, so everything below can use its values.
-    if (!g_pSource2ModConfigs || !g_pSource2ModConfigs->AddListener(this, pszError, nMaxlen))
+    if (!g_pSource2ModConfigs || !g_pSource2ModConfigs->AddListener(this, pszError, uMaxlen))
         return false;
 
     SetupConVars();
@@ -197,7 +197,7 @@ bool SamplePlugin::Load(ISource2ModAPI *api, char* pszError, size_t nMaxlen, boo
     return true;
 }
 
-bool SamplePlugin::Unload(char* pszError, size_t nMaxlen)
+bool SamplePlugin::Unload(char* pszError, size_t uMaxlen)
 {
     // The CConVars below are objects in this library, and ConVar_Register handed
     // the engine pointers to them. Without this the engine keeps those pointers
@@ -263,12 +263,12 @@ void SamplePlugin::SetupConVars()
     // The engine only takes plain function pointers for this, and keeps one
     // list of them for the whole process. Source2Mod installs a single one and
     // fans out, so a capturing lambda works here.
-    g_pSource2ModConVars->HookConVarChange([](ConVarRefAbstract *ref, CSplitScreenSlot slot, const char *pszNewValue, const char *pszOldValue)
+    g_pSource2ModConVars->HookConVarChange([](ConVarRefAbstract *pRef, CSplitScreenSlot slot, const char *pszNewValue, const char *pszOldValue)
     {
-        if (V_strcmp(ref->GetName(), "sample_cvarf") != 0)
+        if (V_strcmp(pRef->GetName(), "sample_cvarf") != 0)
             return;
 
-        SOURCE2MOD_LOG("Sample convar \"%s\" was changed from %s to %s\n", ref->GetName(), pszOldValue, pszNewValue);
+        SOURCE2MOD_LOG("Sample convar \"%s\" was changed from %s to %s\n", pRef->GetName(), pszOldValue, pszNewValue);
     });
 
     ConVar_Register(FCVAR_RELEASE | FCVAR_CLIENT_CAN_EXECUTE | FCVAR_GAMEDLL);
@@ -714,9 +714,9 @@ void SamplePlugin::SetupNetMessages()
     // included, with the recipients as a bitmask that may be edited. The
     // message may be edited too: the clients get what is left when the hooks
     // are done. Action::Supersede drops it for everybody.
-    g_pSource2ModNetworkMessages->HookServerMessage([this](uint64_t *pClients, int nMessageid, void *pMsg) -> Action
+    g_pSource2ModNetworkMessages->HookServerMessage([this](uint64_t *pClients, int iMessageid, void *pMsg) -> Action
     {
-        if (nMessageid != UM_Shake)
+        if (iMessageid != UM_Shake)
             return Action::Ignore;
 
         // Changing a field: no shake stronger than sample_shake_max.
@@ -738,9 +738,9 @@ void SamplePlugin::SetupNetMessages()
 
     // Client -> server. Here: a voice mute. The packets of a muted player are
     // dropped before the server looks at them, so nobody hears them.
-    g_pSource2ModNetworkMessages->HookClientMessage([this](CPlayerSlot slot, int nMessageid, void *pMsg) -> Action
+    g_pSource2ModNetworkMessages->HookClientMessage([this](CPlayerSlot slot, int iMessageid, void *pMsg) -> Action
     {
-        if (nMessageid == clc_VoiceData && ((m_VoiceMutedMask >> slot.Get()) & 1))
+        if (iMessageid == clc_VoiceData && ((m_VoiceMutedMask >> slot.Get()) & 1))
             return Action::Supersede;
 
         return Action::Ignore;
@@ -1246,13 +1246,13 @@ void SamplePlugin::SetupTransmit()
     //
     // It runs every tick for every viewer, so the expensive part (who owns
     // what) is done once at the top and only the bit work is per viewer.
-    g_pSource2ModTransmit->HookCheckTransmit([](ISource2ModTransmitInfo *const *ppInfos, int nInfoCount, const uint16_t *pEntityIndices, int nEntityCount)
+    g_pSource2ModTransmit->HookCheckTransmit([](ISource2ModTransmitInfo *const *ppInfos, int iInfoCount, const uint16_t *pEntityIndices, int iEntityCount)
     {
         struct Owned { int index; int ownerSlot; };
         static std::vector<Owned> s_owned;
         s_owned.clear();
 
-        for (int e = 0; e < nEntityCount; e++)
+        for (int e = 0; e < iEntityCount; e++)
         {
             CBaseEntity *pEntity = CBaseEntity::FromIndex<CBaseEntity>(pEntityIndices[e]);
             if (!pEntity || V_strncmp(pEntity->GetClassname(), "weapon_", 7) != 0)
@@ -1266,7 +1266,7 @@ void SamplePlugin::SetupTransmit()
             s_owned.push_back({ pEntityIndices[e], pController->GetPlayerSlot().Get() });
         }
 
-        for (int i = 0; i < nInfoCount; i++)
+        for (int i = 0; i < iInfoCount; i++)
         {
             ISource2ModTransmitInfo *pInfo = ppInfos[i];
             const int viewerSlot = pInfo->GetPlayerSlot().Get();
@@ -1376,7 +1376,7 @@ void SamplePlugin::SetupScriptNatives()
 // A reply that arrives frames later: the command context is gone by then, so
 // the slot travels with the request -- the player's chat, or the console for
 // -1. The player may have left in between; then nobody is told.
-static void ReplyToSlot(int nSlot, const char *pszFormat, ...)
+static void ReplyToSlot(int iSlot, const char *pszFormat, ...)
 {
     char szBuffer[512];
 
@@ -1385,9 +1385,9 @@ static void ReplyToSlot(int nSlot, const char *pszFormat, ...)
     vsnprintf(szBuffer, sizeof(szBuffer), pszFormat, args);
     va_end(args);
 
-    if (nSlot < 0)
+    if (iSlot < 0)
         SOURCE2MOD_CONPRINTF("%s\n", szBuffer);
-    else if (CCSPlayerController *pPlayer = CCSPlayerController::FromSlot(nSlot))
+    else if (CCSPlayerController *pPlayer = CCSPlayerController::FromSlot(iSlot))
         pPlayer->PrintToChat(szBuffer);
 }
 
@@ -1713,9 +1713,9 @@ void SamplePlugin::SetupMySQL()
                 ISource2ModSQLResult *pTables = queries[1]->GetResultSet();
                 if (pVersion && pVersion->FetchRow() && pTables && pTables->FetchRow())
                     ReplyToSlot(slot, "MySQL %s, %d tables", pVersion->GetString(0), pTables->GetInt(0));
-            }, [slot](std::string strError, int nFailIndex)
+            }, [slot](std::string strError, int iFailIndex)
             {
-                ReplyToSlot(slot, "Transaction failed at query %d: %s", nFailIndex, strError.c_str());
+                ReplyToSlot(slot, "Transaction failed at query %d: %s", iFailIndex, strError.c_str());
             });
         });
     });
@@ -1880,16 +1880,16 @@ public:
         player_->PrintToCenterHtml(html.c_str(), 3, true);
     }
 
-    void OnKeyPress(CCSPlayerController *pPlayer, int nKey) override
+    void OnKeyPress(CCSPlayerController *pPlayer, int iKey) override
     {
-        if (pPlayer != player_ || nKey < 1 || nKey > 9 || !(KeyMask() & (1u << nKey)))
+        if (pPlayer != player_ || iKey < 1 || iKey > 9 || !(KeyMask() & (1u << iKey)))
             return;
 
-        m_nCounts[nKey]++;
+        m_nCounts[iKey]++;
         m_nTotal++;
-        SOURCE2MOD_LOG("Key test: %s pressed %d on page %d (%d presses)\n", pPlayer->GetPlayerName(), nKey, m_nPage + 1, m_nTotal);
+        SOURCE2MOD_LOG("Key test: %s pressed %d on page %d (%d presses)\n", pPlayer->GetPlayerName(), iKey, m_nPage + 1, m_nTotal);
 
-        if (nKey == 9)
+        if (iKey == 9)
             m_nPage = 1 - m_nPage;
 
         Display();
@@ -2053,12 +2053,12 @@ void SamplePlugin::OnDeclareConfigs(ISource2ModConfigDeclarations *pConfigs)
     pConfigs->Add("config", defaults.Json());
 }
 
-bool SamplePlugin::OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t nMaxlen)
+bool SamplePlugin::OnConfigValidate(ISource2ModConfig *pConfig, const ISource2ModJSONValue *pRoot, char *pszError, size_t uMaxlen)
 {
     // A refused file keeps the previous one live (and fails the first load).
     if (pRoot->Get("Feature")->GetFloat("Strength") < 0.0f)
     {
-        snprintf(pszError, nMaxlen, "Feature.Strength must not be negative");
+        snprintf(pszError, uMaxlen, "Feature.Strength must not be negative");
         return false;
     }
     return true;
@@ -2164,7 +2164,7 @@ void SamplePlugin::SetupClients()
         }
 
         const int cookie = g_pSource2ModClients->QueryClientConVar(caller, args.Arg(1),
-            [](CPlayerSlot slot, int nCookie, ESource2ModConVarQueryResult eResult, const char *pszName, const char *pszValue)
+            [](CPlayerSlot slot, int iCookie, ESource2ModConVarQueryResult eResult, const char *pszName, const char *pszValue)
         {
             char szBuffer[256];
             snprintf(szBuffer, sizeof(szBuffer), "%s: %s%s%s", pszName, QueryResultName(eResult),
